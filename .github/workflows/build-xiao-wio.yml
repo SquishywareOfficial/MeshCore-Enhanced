@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install pinned browser-flasher test dependencies
+        run: npm ci --prefix test/flasher
       - name: Test firmware and publishing tools
         run: |
           pio test -e native -e native_kiss_modem -e native_environment_manager -e native_xiao_companion -e native_xiao_outputs_uart -e native_room_history -e native_room_history_disabled -e native_room_delivery -e native_wifi_time

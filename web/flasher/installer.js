@@ -1,4 +1,4 @@
-import { flashFirmware } from "./flash-core.js";
+import { flashFirmware, createMD5Hasher } from "./flash-core.js";
 
 const descriptions = {
   repeater: "Extend the mesh. Optional battery sensing, SHT4x or DHT11 readings, GPIO outputs and brief Wi-Fi clock sync.",
@@ -48,7 +48,7 @@ async function install(build, eraseData, message, meter) {
       import("https://esm.sh/esptool-js@0.7.0?bundle"),
       import("https://esm.sh/spark-md5@3.0.2?bundle"),
     ]);
-    const hashMD5 = data => md5Module.default.hashBinary(data);
+    const hashMD5 = createMD5Hasher(md5Module.default);
     transport = new tools.Transport(port, false);
     // Keep low-level logs in the browser console, rather than the installation UI.
     const terminal = { clean() {}, writeLine(text) { console.debug(text); }, write(text) { console.debug(text); } };

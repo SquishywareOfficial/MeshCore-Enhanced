@@ -1,9 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { flashFirmware, otaCRC, activeSlot, binaryString } from "../../web/flasher/flash-core.js";
+import { inflateSync } from "node:zlib";
+import { ESPLoader } from "esptool-js";
+import SparkMD5 from "spark-md5";
+import { flashFirmware, otaCRC, activeSlot, createMD5Hasher } from "../../web/flasher/flash-core.js";
 
-const md5 = text => createHash("md5").update(text, "latin1").digest("hex");
+const md5 = bytes => createHash("md5").update(bytes).digest("hex");
+const browserMD5 = createMD5Hasher(SparkMD5);
 const parts = [
   { name: "nvs", type: 1, subtype: 2, offset: 0x9000, size: 0x5000 },
   { name: "otadata", type: 1, subtype: 0, offset: 0xe000, size: 0x2000 },
@@ -38,7 +42,7 @@ function fixture(sequence = 1) {
   image[0] = 0xe9;
   const build = { chip: "ESP32-S3", flash_bytes: 0x800000, partitions: structuredClone(parts) };
   const writes = [];
-  const digest = (offset, size) => md5(binaryString(memory.subarray(offset, offset + size)));
+  const digest = (offset, size) => md5(memory.subarray(offset, offset + size));
   let trailer;
   const loader = {
     chip: { CHIP_NAME: "ESP32-S3" },
@@ -46,18 +50,19 @@ function fixture(sequence = 1) {
     transport: { read: async () => trailer },
     async readFlash(offset, size) {
       const bytes = memory.slice(offset, offset + size);
-      trailer = new Uint8Array(Buffer.from(md5(binaryString(bytes)), "hex"));
+      trailer = new Uint8Array(Buffer.from(md5(bytes), "hex"));
       return bytes;
     },
     flashMd5sum: async (offset, size) => digest(offset, size),
     async writeFlash(options) {
+      for (const file of options.fileArray) assert.ok(file.data instanceof Uint8Array);
       writes.push(options);
       if (options.eraseAll) memory.fill(0xff);
       for (const file of options.fileArray) {
         // Model actual sector erasure, not just overwriting image bytes.
         const end = file.address + Math.ceil(file.data.length / 4096) * 4096;
         memory.fill(0xff, file.address, end);
-        memory.set(Uint8Array.from(file.data, char => char.charCodeAt(0)), file.address);
+        memory.set(file.data, file.address);
       }
       options.reportProgress(0, 1, 1);
     },
@@ -69,6 +74,67 @@ function fixture(sequence = 1) {
 test("OTA CRC matches the ESP-IDF/Python zlib fixture for sequence 1", () => {
   assert.equal(otaCRC(new Uint8Array([1, 0, 0, 0])), 0x4743989a);
 });
+
+test("browser MD5 hashes binary bytes and respects a view's offset and length", () => {
+  const backing = new Uint8Array([0x11, 0x00, 0x80, 0xff, 0x22]);
+  const view = backing.subarray(1, 4);
+  assert.equal(browserMD5(view), md5(view));
+  assert.notEqual(browserMD5(view), md5(backing));
+  assert.throws(() => browserMD5("\u0000\u0080\u00ff"), /Uint8Array/);
+});
+
+test("pinned esptool rejects the old binary-string payload before writing", async () => {
+  const loader = { debug() {} };
+  await assert.rejects(ESPLoader.prototype.writeFlash.call(loader, {
+    fileArray: [{ data: "\u00e9\u0000\u0080\u00ff", address: 0x10000 }],
+  }), /File 1 data must be a Uint8Array/);
+});
+
+// Exercise the actual pinned esptool-js compression and hash callback. Only the
+// USB command methods are simulated; a permissive writeFlash mock hid this bug.
+for (const [sequence, eraseData] of [[1, false], [2, false], [1, true]]) {
+  test(`pinned esptool completes ${eraseData ? "fresh install" : `preserving update of slot ${sequence}`}`, async () => {
+    const f = fixture(sequence);
+    const before = f.memory.slice();
+    let address, expectedLength, chunks;
+    Object.assign(f.loader, {
+      IS_STUB: true, FLASH_WRITE_SIZE: 16384, ERASE_WRITE_TIMEOUT_PER_MB: 40000,
+      debug() {}, info() {}, timeoutPerMb() { return 3000; },
+      _updateImageFlashParams: ESPLoader.prototype._updateImageFlashParams,
+      writeFlash: ESPLoader.prototype.writeFlash,
+      eraseFlash: async () => f.memory.fill(0xff),
+      async flashDeflBegin(size, compressedSize, offset) {
+        address = offset;
+        expectedLength = size;
+        chunks = [];
+        f.memory.fill(0xff, offset, offset + Math.ceil(size / 4096) * 4096);
+        return Math.ceil(compressedSize / this.FLASH_WRITE_SIZE);
+      },
+      async flashDeflBlock(bytes) { chunks.push(bytes); },
+      async flashDeflFinish() {
+        const decoded = inflateSync(Buffer.concat(chunks));
+        assert.equal(decoded.length, expectedLength);
+        f.memory.set(decoded, address);
+      },
+    });
+    f.loader.chip.BOOTLOADER_FLASH_OFFSET = 0;
+    const result = await flashFirmware({ loader: f.loader, build: f.build, image: f.image,
+      eraseData, hashMD5: bytes => {
+        assert.ok(bytes instanceof Uint8Array);
+        assert.equal(browserMD5(bytes), md5(bytes));
+        return browserMD5(bytes);
+      },
+    });
+    assert.equal(result.address, eraseData ? 0 : sequence === 1 ? 0x10000 : 0x340000);
+    assert.deepEqual(f.memory.slice(result.address, result.address + f.image.length), f.image);
+    if (!eraseData) {
+      assert.deepEqual(f.memory.slice(0, result.address), before.slice(0, result.address));
+      assert.deepEqual(f.memory.slice(result.address + f.image.length), before.slice(result.address + f.image.length));
+    } else {
+      assert.ok(f.memory.slice(f.image.length).every(byte => byte === 0xff));
+    }
+  });
+}
 
 for (const [sequence, slot] of [[1, "app0"], [2, "app1"]]) {
   test(`preserving update with ${slot} active writes only that application`, async () => {

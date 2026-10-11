@@ -1,10 +1,12 @@
 // Flash planning is separate from the page so preservation failures are testable.
-export function binaryString(bytes) {
-  let result = "";
-  for (let offset = 0; offset < bytes.length; offset += 8192) {
-    result += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
-  }
-  return result;
+// esptool-js 0.7.0 passes Uint8Array images to both writeFlash and its hash callback.
+export function createMD5Hasher(SparkMD5) {
+  return bytes => {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError("Firmware hashing requires a Uint8Array.");
+    // A view may cover only part of its backing buffer.
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return SparkMD5.ArrayBuffer.hash(buffer);
+  };
 }
 
 export function parsePartitions(bytes) {
@@ -73,7 +75,7 @@ export async function readVerified(loader, offset, size, hashMD5) {
   const bytes = await loader.readFlash(offset, size);
   const digest = await loader.transport.read(5000);
   const hex = digest instanceof Uint8Array ? Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("") : "";
-  if (bytes.length !== size || digest?.length !== 16 || hex !== hashMD5(binaryString(bytes))) {
+  if (bytes.length !== size || digest?.length !== 16 || hex !== hashMD5(bytes)) {
     throw new Error("USB read verification failed. No firmware was written.");
   }
   return bytes;
@@ -123,13 +125,13 @@ export async function flashFirmware({ loader, build, image, eraseData, hashMD5, 
 
   status(eraseData ? "Erasing data and installing…" : "Installing firmware; keeping saved data…");
   await loader.writeFlash({
-    fileArray: [{ data: binaryString(image), address }],
+    fileArray: [{ data: image, address }],
     flashSize: "keep", flashMode: "keep", flashFreq: "keep", compress: true,
     eraseAll: eraseData, calculateMD5Hash: hashMD5,
     reportProgress: (_file, written, total) => progress(Math.floor(100 * written / total)),
   });
   // Verify explicitly too: never report success if a backend skipped its callback.
-  if (await loader.flashMd5sum(address, image.length) !== hashMD5(binaryString(image))) {
+  if (await loader.flashMd5sum(address, image.length) !== hashMD5(image)) {
     throw new Error("Firmware verification failed. Reconnect in BOOT mode and retry.");
   }
   if (!eraseData) {
