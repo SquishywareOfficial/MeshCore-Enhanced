@@ -21,8 +21,9 @@ for the original Seeed XIAO ESP32-S3 + Wio-SX1262 B2B kit:
   History and member progress survive restarts. New users start fresh; returning
   users catch up on missing posts.
 - Room server: a USB bot interface for a connected Pi/computer, with paged post
-  reads and retry-safe replies; a Python client saves its cursor and reply outbox.
-  No extra companion radio is required. See the [USB bot guide](docs/room_bot.md).
+  reads and retry-safe replies. The Python client and sample bot are maintained
+  separately in MeshCore-RoomBot and save their cursor and reply outbox.
+  No extra companion radio is required. See the [USB interface guide](docs/room_bot.md).
 - XIAO companions: authenticated older room messages for targeted replay, queue
   backpressure and retry deduplication without rewinding normal catch-up progress.
   Room memory/filesystem/history diagnostics remain available.

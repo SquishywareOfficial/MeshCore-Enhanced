@@ -1,145 +1,20 @@
-# Bots connected directly to a room by USB
+# USB room bot firmware interface
 
-The Enhanced XIAO room firmware provides a USB interface for a Raspberry Pi or
-other computer to read room posts and publish replies. **No extra companion
-radio is required.** The room still handles normal encrypted radio delivery to
-its members. This interface is for the direct USB connection, not remote radio
-administration, Ethernet CLI, or companion firmware.
+MeshCore Enhanced room firmware exposes a direct USB interface for a connected
+Raspberry Pi or computer to read room posts and publish replies. No extra
+companion radio is required. Replies use the room server's identity and normal
+encrypted delivery to its members. This interface is unavailable over RF or
+Ethernet administration and is not the companion binary protocol.
 
-Local room builds identify the feature as `v1.17.1-sq5-bot`. Other XIAO room
-features, identity/settings, journal formats and the phone/radio protocol are
-unchanged. Update the same room role without erasing data; see the
+The host-side Python client, sample bot, tests and setup instructions have moved
+to the standalone **MeshCore-RoomBot** project. They are no longer shipped in
+this firmware repository. The firmware USB handlers and their C++ tests remain
+here. The sample bot supports `/bot ping`, `/bot help` and `/bot about`; weather
+and other information services are still planned.
+
+The protocol below is the contract for external bot clients. Update the room
+with the same role without erasing data; see the
 [installation guide](enhanced_builds.md).
-
-## Run the supplied monitor or sample bot
-
-The computer-side code is portable Python 3.9+ with `pyserial`; SQLite and the
-other dependencies come from Python's standard library. A Raspberry Pi Zero
-running a suitable Raspberry Pi OS should be able to run this lightweight USB
-worker. Use its USB data/OTG port in host mode with an appropriate adapter and
-provide adequate power for both boards; see the [Raspberry Pi setup guide](https://www.raspberrypi.com/documentation/computers/getting-started.html).
-Windows USB/phone tests passed; execution
-on an actual Pi Zero remains unverified. Heavy local AI inference is a separate
-resource requirement; the bot can instead call a model hosted elsewhere.
-
-Use a checkout containing this feature and Python 3.9 or later. On your Pi:
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r tools/room_bot/requirements.txt
-python -m tools.room_bot --port /dev/ttyACM0 --state ~/room-monitor.sqlite3 --mode monitor
-```
-
-Run from the repository root. Replace the port with the room's actual USB port;
-on Windows the equivalent example is `--port COM26`. Linux USB permissions may
-require your account to belong to the serial-device group. Close web
-configuration/serial terminals before starting: one process owns the USB port.
-
-To run the sample bot instead:
-
-```sh
-python -m tools.room_bot --port /dev/ttyACM0 --state ~/room-bot.sqlite3 --mode bot --name SquishyBot
-```
-
-From a normal logged-in room member, use:
-
-| Message | Reply |
-| --- | --- |
-| `/bot ping` | `[SquishyBot] pong` |
-| `/bot help` or `/bot` | Available commands |
-| `/bot about` | Identifies the Python USB room bot |
-
-Commands are case-insensitive and accept surrounding/repeated whitespace. Only
-messages starting with a separate `/bot` token address this sample bot. Bare
-`/ping`, `/help`, ordinary conversation and `/botping` get no reply. Unknown verbs
-or extra arguments get a short help/usage response. `--mode ping` remains a CLI
-alias for `--mode bot`; it uses the same new `/bot` message syntax. Replies
-appear under the **room server's identity**; the prefix is a label, not a new
-cryptographic identity. System/room-authored posts are ignored to prevent loops.
-
-The default mode is a monitor that prints incoming user posts without replying.
-First use of a new state file starts at the current archive end, so a newly
-started bot does not unexpectedly answer old conversations. Existing state
-resumes its saved position. Add `--replay` only if you intentionally want a
-**new state file** to process retained history; it does not reset an existing
-cursor. `--allow-gap` explicitly accepts missing posts before the retained
-archive's oldest sequence. Otherwise a retention gap stops with an explanation.
-
-Default polling is once per second in pages of four posts; maximum page size is
-eight. Replies are spaced at least five seconds apart in a running process.
-`--poll-interval` and `--reply-interval` can adjust these (minimum 0.2 and 1 second
-respectively). USB polling does not itself transmit LoRa packets. Publishing a
-reply creates a normal room post which the room sends to eligible members.
-
-## Connect your own chatbot
-
-Create an importable Python module, for example `my_chatbot.py` in the repository
-root, containing:
-
-```python
-def reply(post):
-    # post.sequence, post.timestamp, post.author (full public key), post.text,
-    # post.sender_timestamp, post.kind and lossless post.raw_text are available.
-    if post.text.strip().lower() == '/bot hello':
-        return 'Hello from the connected computer!'
-    return None
-```
-
-Start it with:
-
-```sh
-python -m tools.room_bot --port /dev/ttyACM0 --state ~/my-chatbot.sqlite3 --handler my_chatbot:reply --name MyBot
-```
-
-The callback returns `None`, one string, or a list/tuple of up to four strings.
-Every reply including its prefix must fit **151 UTF-8 bytes**, not characters.
-Empty replies and NUL bytes are rejected. A failed callback or invalid response
-does not advance that input's cursor. You can call your selected local model or
-AI service inside this callback; no AI provider, credentials or network calls
-are included here. Make external side effects idempotent using `post.sequence`:
-a crash before the callback's result is saved can cause it to run again.
-
-For direct programmatic use:
-
-```python
-from tools.room_bot import RoomClient, SerialTransport, BotState, BotWorker
-
-transport = SerialTransport('/dev/ttyACM0')
-state = BotState('/home/pi/room-bot.sqlite3')
-try:
-    worker = BotWorker(RoomClient(transport), state, reply, prefix='[MyBot] ')
-    worker.step()  # call repeatedly; the CLI supplies the polling/reconnect loop
-finally:
-    transport.close()
-    state.close()
-```
-
-Keep one worker per state file and USB port. Multiple bot functions can be
-combined in one callback; they cannot independently open the same physical port.
-
-## Progress, retries and storage
-
-The computer uses SQLite transactions to save input progress and pending replies
-together, before attempting to send them. Pending replies drain before new
-inputs. A lost USB receipt preserves the same request ID and text; retries
-return the original committed post instead of publishing a duplicate, including
-after a room or computer restart. Reply ordering is preserved within a callback.
-
-Deduplication uses the room's existing retained journal, not an unbounded new
-flash log. **It lasts only while the request's post remains in the retained
-2,000-post archive.** If an ambiguous pending retry outlives that window, the
-client stops for manual inspection instead of risking a duplicate. Reusing an
-ID with different text reports `submission conflict`; state is not discarded.
-USB I/O timeouts/disconnections reconnect with backoff. Protocol/storage/schema,
-identity mismatch and rollback errors stop without clearing progress/outbox.
-
-Use a separate state file for another room. If the room is reset or rolled back
-behind your saved cursor, inspect it and choose a new state file intentionally;
-the client never silently resets its cursor. Preserve the SQLite database and
-any `-wal`/`-shm` files together while the process is running, or stop it first
-for a backup. They can contain message replies in plaintext. SQLite and checked
-room writes do not guarantee against every physical storage/power-loss fault.
 
 ## USB protocol v1
 
