@@ -29,6 +29,7 @@
 #include <helpers/room_history/HistoryPlayback.h>
 #include <helpers/room_history/HistoryAdmin.h>
 #include <helpers/room_history/HistoryChatAdmin.h>
+#include <helpers/room_history/UsbUsers.h>
 #endif
 
 /* ------------------------------ Config -------------------------------- */
@@ -118,6 +119,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   room_history::HistoryMembers history_members{history_storage};
   room_history::HistoryClock history_clock;
   room_history::HistoryAliases history_aliases{history_storage};
+  room_history::HistoryNames history_names{history_storage};
+  room_history::PendingNames pending_names;
   room_history::HistoryPlayback playback{history, history_members};
   room_history::HistoryAdmin history_admin{history, history_members, history_clock};
   room_history::HistoryChatAdmin history_chat_admin{history_members, history_aliases, playback};
@@ -181,6 +184,7 @@ protected:
 
   mesh::DispatcherAction onRecvPacket(mesh::Packet* pkt) override;
 
+  void onAdvertRecv(mesh::Packet*,const mesh::Identity&,uint32_t,const uint8_t*,size_t) override;
   bool allowPacketForward(const mesh::Packet* packet) override;
   void onAnonDataRecv(mesh::Packet* packet, const uint8_t* secret, const mesh::Identity& sender, uint8_t* data, size_t len) override;
   int searchPeersByHash(const uint8_t* hash) override ;

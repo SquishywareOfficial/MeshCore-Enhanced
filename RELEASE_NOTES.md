@@ -4,6 +4,15 @@ Use one `## <tag>` section per stable Enhanced Release. Version tags use the
 format `v<major>.<minor>.<patch>-sq<number>`, for example `v1.17.1-sq3`.
 Commit the notes to `main` and wait for the XIAO workflow to pass before tagging.
 
+## v1.17.1-sq8
+
+- XIAO room: learn signed companion advertisement names independently of manual
+  aliases, persist bounded name snapshots and expose a backwards-compatible USB
+  member-name directory. Updated RoomBot can address learned names directly;
+  duplicates require clarification. The room must receive an advert to learn it.
+- History, existing member progress, settings and manual aliases retain their
+  existing storage formats. No automatic registration/room announcements.
+
 ## v1.17.1-sq7
 
 - SQ7 XIAO room: independently saved `chat_ReplayAmount` (default 100, existing

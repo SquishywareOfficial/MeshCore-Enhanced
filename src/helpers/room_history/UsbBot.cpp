@@ -17,9 +17,9 @@ bool UsbBot::failure(Stream& out, const char* reason) {
 }
 bool UsbBot::info(Stream& out) {
   char key[65], reply[384]; hexEncode(roomKey, 32, key);
-  snprintf(reply, sizeof(reply), "{\"type\":\"info\",\"api\":1,\"room_key\":\"%s\",\"count\":%u,\"oldest\":\"%llu\",\"latest\":\"%llu\",\"high_water\":\"%llu\",\"max_page\":8,\"max_text_bytes\":151}",
+  snprintf(reply, sizeof(reply), "{\"type\":\"info\",\"api\":1,\"room_key\":\"%s\",\"count\":%u,\"oldest\":\"%llu\",\"latest\":\"%llu\",\"high_water\":\"%llu\",\"max_page\":8,\"max_text_bytes\":151,\"member_names\":%s}",
     key, unsigned(history.count()), (unsigned long long)(history.count() ? history.at(0).sequence : 0),
-    (unsigned long long)(history.count() ? history.at(history.count() - 1).sequence : 0), (unsigned long long)history.highWater());
+    (unsigned long long)(history.count() ? history.at(history.count() - 1).sequence : 0), (unsigned long long)history.highWater(), memberNames ? "true" : "false");
   return emit(out, reply);
 }
 bool UsbBot::read(Stream& out, const char* args) {

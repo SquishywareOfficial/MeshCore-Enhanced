@@ -24,6 +24,9 @@ for the original Seeed XIAO ESP32-S3 + Wio-SX1262 B2B kit:
   reads and retry-safe replies. The Python client and sample bot are maintained
   separately in MeshCore-RoomBot and save their cursor and reply outbox.
   No extra companion radio is required. See the [USB interface guide](docs/room_bot.md).
+- SQ8 room: learn signed companion advertisement names for USB bot lookups,
+  preserving manual aliases and full-key ownership. Duplicate advertised names
+  are ambiguous. See [automatic member names](docs/room_member_names.md).
 - XIAO companions: authenticated older room messages for targeted replay, queue
   backpressure and retry deduplication without rewinding normal catch-up progress.
   Room memory/filesystem/history diagnostics remain available.

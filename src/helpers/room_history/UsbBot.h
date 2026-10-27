@@ -8,13 +8,14 @@ namespace room_history {
 class UsbBot {
   RoomHistory& history;
   const uint8_t* roomKey;
+  bool memberNames;
   bool emit(Stream&, const char*);
   bool failure(Stream&, const char*);
   bool info(Stream&);
   bool read(Stream&, const char*);
 public:
   static constexpr uint8_t ApiVersion = 1, MaxPage = 8;
-  explicit UsbBot(RoomHistory& h, const uint8_t* key) : history(h), roomKey(key) {}
+  explicit UsbBot(RoomHistory& h, const uint8_t* key, bool names=false) : history(h), roomKey(key),memberNames(names) {}
   static bool isCommand(const char* text) { return text && !strncmp(text, "bot.", 4); }
   // append must use kind=0 and the ROOM's full identity. Existing submission
   // deduplication retains request IDs without changing the disk/wire schemas.

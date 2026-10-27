@@ -28,6 +28,7 @@ public:
   const char* name(const uint8_t key[32]) const;
   State state() const { return state_; }
   uint16_t count() const { return state_ == State::Ready ? used : 0; }
+  uint64_t revisionValue() const { return revision; }
   const Alias& at(uint16_t i) const { return entries[i]; }
   static bool same(const char* a, const char* b);
   static bool validName(const char*);

@@ -98,6 +98,8 @@ bool MyMesh::joinHistory(ClientInfo* client, uint32_t since) {
     // Storage/full tracking must never lock out authenticated administration.
     return client->isAdmin();
   }
+  if(auto learned=pending_names.find(client->id.pub_key,millis()))
+    history_names.assign(learned->key,learned->name,learned->timestamp,&history_members);
   client->extra.room.sync_since = member->deliveredTimestamp;
   return true;
 }
@@ -120,7 +122,9 @@ room_history::Result MyMesh::storePost(const mesh::Identity& author, uint32_t se
 bool MyMesh::handleUsbBotCommand(const char* command, Stream& output) {
   room_history::UsbHistory readable(history);
   if (readable.handle(command, output)) return true;
-  room_history::UsbBot bot(history, self_id.pub_key);
+  room_history::UsbUsers users(history_members,history_aliases,history_names);
+  if(users.handle(command,output))return true;
+  room_history::UsbBot bot(history, self_id.pub_key,true);
   return bot.handle(command, output, [this](uint32_t request, const char* text, room_history::Post& post) {
     return storePost(self_id, request, text, 0, &post);
   });
@@ -398,6 +402,21 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
     return false;
   }
   return true;
+}
+
+void MyMesh::onAdvertRecv(mesh::Packet* packet,const mesh::Identity& id,uint32_t timestamp,const uint8_t* data,size_t length) {
+  mesh::Mesh::onAdvertRecv(packet,id,timestamp,data,length);
+#if defined(XIAO_WIO_ROOM_HISTORY) && XIAO_WIO_ROOM_HISTORY
+  // Mesh calls this hook only after verifying the advertisement signature.
+  if(!length || length>MAX_ADVERT_DATA_SIZE)return;
+  size_t header=1+((data[0]&ADV_LATLON_MASK)?8:0)+((data[0]&ADV_FEAT1_MASK)?2:0)+((data[0]&ADV_FEAT2_MASK)?2:0);
+  if(header>length)return;
+  AdvertDataParser parser(data,uint8_t(length));
+  if(!parser.isValid() || parser.getType()!=ADV_TYPE_CHAT || !parser.hasName() || !room_history::HistoryNames::validName(parser.getName()))return;
+  pending_names.observe(id.pub_key,parser.getName(),timestamp,millis());
+  if(history_members.state()==room_history::State::Ready && history_members.find(id.pub_key))
+    history_names.assign(id.pub_key,parser.getName(),timestamp,&history_members);
+#endif
 }
 
 mesh::DispatcherAction MyMesh::onRecvPacket(mesh::Packet* pkt) {
@@ -856,6 +875,8 @@ void MyMesh::begin(FILESYSTEM *fs) {
 #if defined(XIAO_WIO_ROOM_HISTORY) && XIAO_WIO_ROOM_HISTORY
   auto recovered = history.begin(self_id.pub_key, _prefs.history_amount, _prefs.history_retention_floor);
   auto users = history_members.begin(self_id.pub_key);
+  if(history_names.begin(self_id.pub_key)!=room_history::Result::Ok)
+    Serial.println("WARN learned name storage unavailable; manual aliases and public keys still work.");
   if (history_aliases.begin(self_id.pub_key) != room_history::Result::Ok)
     Serial.println("ERR alias storage unavailable; use public keys for admin commands.");
   if (users == room_history::Result::Ok) {
