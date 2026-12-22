@@ -77,7 +77,14 @@ struct NeighbourInfo {
 
 #define PACKET_LOG_FILE  "/packet_log"
 
+#ifdef TRACE_MONITOR_CAPACITY
+#include <helpers/TraceMonitor.h>
+#endif
+
 class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
+#ifdef TRACE_MONITOR_CAPACITY
+  trace_monitor::Monitor<TRACE_MONITOR_CAPACITY> trace_monitor_;
+#endif
   FILESYSTEM* _fs;
   uint32_t last_millis;
   uint64_t uptime_millis;

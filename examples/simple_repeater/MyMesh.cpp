@@ -632,6 +632,11 @@ void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
 }
 
 void MyMesh::logTx(mesh::Packet *pkt, int len) {
+#ifdef TRACE_MONITOR_CAPACITY
+  trace_monitor::Trace trace;
+  if (trace_monitor_.active() && trace_monitor::decode(*pkt, trace))
+    trace_monitor_.add(trace, millis(), 0, 0, trace_monitor::TxComplete);
+#endif
 #ifdef WITH_BRIDGE
   if (_prefs.bridge_pkt_src == 0) {
     bridge.sendPacket(pkt);
@@ -657,6 +662,11 @@ void MyMesh::logTx(mesh::Packet *pkt, int len) {
 }
 
 void MyMesh::logTxFail(mesh::Packet *pkt, int len) {
+#ifdef TRACE_MONITOR_CAPACITY
+  trace_monitor::Trace trace;
+  if (trace_monitor_.active() && trace_monitor::decode(*pkt, trace))
+    trace_monitor_.add(trace, millis(), 0, 0, trace_monitor::TxFailed);
+#endif
   if (_logging) {
     File f = openAppend(PACKET_LOG_FILE);
     if (f) {
@@ -694,6 +704,23 @@ mesh::DispatcherAction MyMesh::onRecvPacket(mesh::Packet* pkt) {
   } else {
     recv_pkt_region = NULL;
   }
+#ifdef TRACE_MONITOR_CAPACITY
+  if (trace_monitor_.active()) {
+    trace_monitor::Trace trace;
+    if (trace_monitor::decode(*pkt, trace)) {
+      uint8_t event = trace_monitor::Heard;
+      if (trace.position < trace.hops &&
+          self_id.isHashMatch(pkt->payload + 9 + trace.position * trace.width, trace.width))
+        event |= trace_monitor::Selected;
+      const auto snr = pkt->_snr;
+      const int16_t rssi = _radio->getLastRSSI();
+      auto action = Mesh::onRecvPacket(pkt);
+      if (action >> 24) event |= trace_monitor::ForwardQueued;
+      trace_monitor_.add(trace, millis(), snr, rssi, event);
+      return action;
+    }
+  }
+#endif
   return Mesh::onRecvPacket(pkt);
 }
 
@@ -1080,6 +1107,11 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
 }
 
 void MyMesh::begin(FILESYSTEM *fs) {
+#ifdef TRACE_MONITOR_CAPACITY
+  uint32_t boot_id;
+  getRNG()->random(reinterpret_cast<uint8_t*>(&boot_id), sizeof(boot_id));
+  trace_monitor_.begin(boot_id);
+#endif
   mesh::Mesh::begin();
   _fs = fs;
   // load persisted prefs
@@ -1333,6 +1365,9 @@ void MyMesh::clearStats() {
 }
 
 void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply) {
+#ifdef TRACE_MONITOR_CAPACITY
+  if (!region_load_active && trace_monitor_.command(command, reply, millis())) return;
+#endif
   if (region_load_active) {
     if (StrHelper::isBlank(command)) {  // empty/blank line, signal to terminate 'load' operation
       region_map = temp_map;  // copy over the temp instance as new current map

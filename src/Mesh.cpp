@@ -40,6 +40,13 @@ int Mesh::searchChannelsByHash(const uint8_t* hash, GroupChannel channels[], int
 
 DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
   if (pkt->isRouteDirect() && pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) {
+    // TRACE uses the payload for relay hashes and the path field for SNR bytes.
+    // Reject malformed frames before reading the fixed header or indexing a hash.
+    if (pkt->payload_len <= 9 || pkt->payload_len > MAX_PACKET_PAYLOAD) return ACTION_RELEASE;
+    const unsigned width = 1u << (pkt->payload[8] & 3);
+    const unsigned bytes = pkt->payload_len - 9;
+    if (bytes % width || bytes / width >= MAX_PATH_SIZE ||
+        pkt->path_len > bytes / width) return ACTION_RELEASE;
     if (pkt->path_len < MAX_PATH_SIZE) {
       uint8_t i = 0;
       uint32_t trace_tag;

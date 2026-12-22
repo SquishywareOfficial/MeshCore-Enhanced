@@ -59,3 +59,5 @@ Run-Suite 'room_delivery' (@('test/test_room_delivery/test_room_delivery.cpp',
 
 Run-Suite 'wifi_time' @('test/test_wifi_time/test_wifi_time.cpp',
   'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp') @('-DXIAO_WIO_WIFI_TIME=1')
+
+Run-Suite 'trace_monitor' @('test/test_trace_monitor/test_trace_monitor.cpp','src/Utils.cpp','src/Packet.cpp')
