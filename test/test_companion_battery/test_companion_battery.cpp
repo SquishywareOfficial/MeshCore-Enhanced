@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "../../examples/companion_radio/NodePrefs.h"
+#include "helpers/CompanionNodePrefs.h"
 #include <string>
 #include <vector>
 #include <limits>

@@ -18,13 +18,13 @@ function Run-Suite($name, $sources, $flags = @()) {
   if ($LASTEXITCODE -ne 0) { throw "$name tests failed" }
 }
 Run-Suite 'config_serializer' @('test/test_config_serializer/test_config_serializer.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp')
 Run-Suite 'utils' @('test/test_utils/test_tohex.cpp','src/Utils.cpp','src/Packet.cpp')
 Run-Suite 'utf8' @('test/test_utf8_helpers/test_utf8_helpers.cpp')
 Run-Suite 'routing_policy' @('test/test_routing_policy/test_routing_policy.cpp','src/Utils.cpp','src/Packet.cpp')
 Run-Suite 'mesh_tables' @('test/test_mesh_tables/test_simple_mesh_tables.cpp','src/Utils.cpp','src/Packet.cpp')
 Run-Suite 'companion_prefs' @('test/test_companion_node_prefs/test_companion_node_prefs.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp')
 Run-Suite 'xiao_battery' @('test/test_xiao_battery/test_xiao_battery.cpp')
 Run-Suite 'environment' @('test/test_environment/test_environment.cpp')
 Run-Suite 'xiao_outputs' @('test/test_xiao_outputs/test_xiao_outputs.cpp')
@@ -38,24 +38,24 @@ Run-Suite 'xiao_pin_claims' @('test/test_xiao_pin_claims/test_xiao_pin_claims.cp
 Run-Suite 'battery_cli' @('test/test_battery_cli/test_battery_cli.cpp')
 
 Run-Suite 'companion_battery' @('test/test_companion_battery/test_companion_battery.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp') @('-DXIAO_WIO_BATTERY_CLI=1')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp') @('-DXIAO_WIO_BATTERY_CLI=1')
 Run-Suite 'companion_battery_disabled' @('test/test_companion_battery/test_companion_battery.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp')
 
 Run-Suite 'companion_cli' @('test/test_companion_cli/test_companion_cli.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp') @('-DXIAO_WIO_BATTERY_CLI=1')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp') @('-DXIAO_WIO_BATTERY_CLI=1')
 
 $historySources = @(Get-ChildItem src/helpers/room_history/*.cpp |
   Where-Object { $_.Name -ne 'SpiffsHistoryStorage.cpp' } |
   ForEach-Object { $_.FullName })
 Run-Suite 'room_history' (@('test/test_room_history/test_room_history.cpp', 'test/test_room_history/test_usb_bot.cpp', 'test/test_room_history/test_chat_replay.cpp', 'test/test_room_history/test_member_names.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp') + $historySources) @('-DXIAO_WIO_ROOM_HISTORY=1','-DXIAO_WIO_WIFI_TIME=1')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp') + $historySources) @('-DXIAO_WIO_ROOM_HISTORY=1','-DXIAO_WIO_WIFI_TIME=1')
 Run-Suite 'room_history_disabled' (@('test/test_room_history/test_room_history.cpp', 'test/test_room_history/test_usb_bot.cpp', 'test/test_room_history/test_chat_replay.cpp', 'test/test_room_history/test_member_names.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp') + $historySources) @('-DXIAO_WIO_WIFI_TIME=1')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp') + $historySources) @('-DXIAO_WIO_WIFI_TIME=1')
 Run-Suite 'room_delivery' (@('test/test_room_delivery/test_room_delivery.cpp',
   'test/test_room_delivery/ProtocolIdentityMocks.cpp', 'src/helpers/BaseChatMesh.cpp',
   'src/helpers/StaticPoolPacketManager.cpp','src/helpers/AdvertDataHelpers.cpp', 'src/helpers/TxtDataHelpers.cpp',
   'src/Mesh.cpp','src/Dispatcher.cpp','src/Packet.cpp','src/Utils.cpp') + $historySources) @('-DXIAO_WIO_ROOM_ACK_BACKPRESSURE=1')
 
 Run-Suite 'wifi_time' @('test/test_wifi_time/test_wifi_time.cpp',
-  'src/helpers/ConfigSerializer.cpp','src/Utils.cpp','src/Packet.cpp') @('-DXIAO_WIO_WIFI_TIME=1')
+  'src/helpers/ConfigSerializer.cpp','src/helpers/DynamicConfigSerializer.cpp','src/helpers/CommonRadioPrefs.cpp','src/helpers/CommonGpsPrefs.cpp','src/helpers/TxtDataHelpers.cpp','src/Utils.cpp','src/Packet.cpp') @('-DXIAO_WIO_WIFI_TIME=1')

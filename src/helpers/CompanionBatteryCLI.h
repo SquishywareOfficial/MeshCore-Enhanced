@@ -2,8 +2,7 @@
 #include "BaseSerialInterface.h"
 #include "BatteryCLI.h"
 
-// Backported transport identifiers from upstream commit 2dbd463 (v14 CLI).
-// This implements the battery subset without claiming full v14 support.
+// Shared bounded frame parsing for companion v14 CLI commands.
 constexpr uint8_t COMPANION_CMD_RUN_CLI_COMMAND = 66;
 constexpr uint8_t COMPANION_RESP_CODE_CLI_REPLY = 29;
 constexpr size_t COMPANION_CLI_BODY_SIZE = 160;
@@ -12,9 +11,9 @@ static_assert(COMPANION_CLI_MAX_REPLY <= MAX_FRAME_SIZE, "CLI reply exceeds tran
 
 // Returns zero for unrelated commands or insufficient reply capacity. Length is
 // the received byte count, including opcode. Never executes a truncated command.
-template<class Board, class Prefs, class Save>
-size_t handleCompanionBatteryCLIFrame(Board& board, Prefs& prefs,
-    const uint8_t* frame, size_t length, uint8_t* reply, size_t capacity, Save save) {
+template<class Handler>
+size_t handleCompanionCLIFrame(const uint8_t* frame, size_t length, uint8_t* reply,
+    size_t capacity, Handler handle) {
   if (!length || frame[0] != COMPANION_CMD_RUN_CLI_COMMAND ||
       capacity < COMPANION_CLI_MAX_REPLY) return 0;
   char body[COMPANION_CLI_BODY_SIZE] = {};
@@ -50,7 +49,16 @@ size_t handleCompanionBatteryCLIFrame(Board& board, Prefs& prefs,
   char command[MAX_FRAME_SIZE];
   memcpy(command, frame + start, end - start);
   command[end - start] = 0;
-  if (!handleBatteryCommand(board, prefs, command, body, sizeof(body), save))
+  if (!handle(command, body, sizeof(body)))
     snprintf(body, sizeof(body), "Unknown command");
   return result();
+}
+
+template<class Board, class Prefs, class Save>
+size_t handleCompanionBatteryCLIFrame(Board& board, Prefs& prefs,
+    const uint8_t* frame, size_t length, uint8_t* reply, size_t capacity, Save save) {
+  return handleCompanionCLIFrame(frame, length, reply, capacity,
+    [&](const char* command, char* body, size_t bodySize) {
+      return handleBatteryCommand(board, prefs, command, body, bodySize, save);
+    });
 }

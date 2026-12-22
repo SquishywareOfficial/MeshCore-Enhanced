@@ -49,7 +49,7 @@ jobs:
       - uses: ./.github/actions/setup-build-environment
       - name: Build firmware
         env:
-          FIRMWARE_VERSION: v1.17.1-sq
+          FIRMWARE_VERSION: v1.19.0-sq
           DISABLE_DEBUG: '1'
         run: bash build.sh build-firmware "${{ matrix.target }}"
       - name: Package and verify browser firmware

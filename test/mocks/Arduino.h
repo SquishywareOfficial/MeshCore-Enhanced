@@ -35,3 +35,9 @@ inline char* ltoa(long value, char* buffer, int radix) {
   return buffer;
 }
 #endif
+
+// Arduino clamps within inclusive bounds.
+template<class T, class L, class H>
+inline T constrain(T value, L low, H high) {
+  return value < low ? T(low) : value > high ? T(high) : value;
+}

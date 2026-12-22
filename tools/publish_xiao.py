@@ -53,7 +53,7 @@ def package(target, sha, output):
     build = Path('.pio/build') / target
     app = build / 'firmware.bin'
     layout = partitions((build / 'partitions.bin').read_bytes())
-    version = 'v1.17.1-sq-' + subprocess.check_output(
+    version = 'v1.19.0-sq-' + subprocess.check_output(
         ['git', 'rev-parse', '--short', sha], text=True).strip()
     if len(version) > 19 or version.encode() not in app.read_bytes():
         raise ValueError('Firmware does not contain the expected compact commit version')

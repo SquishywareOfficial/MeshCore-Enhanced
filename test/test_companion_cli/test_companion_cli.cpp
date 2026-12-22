@@ -4,7 +4,7 @@
 #include <gtest/gtest.h>
 #include <MeshCore.h>
 #include <helpers/CompanionBatteryCLI.h>
-#include "../../examples/companion_radio/NodePrefs.h"
+#include "helpers/CompanionNodePrefs.h"
 #include <string>
 #include <cstring>
 
