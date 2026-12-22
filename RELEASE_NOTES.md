@@ -6,6 +6,16 @@ Commit the notes to `main` and wait for the XIAO workflow to pass before tagging
 
 ## v1.17.1-sq8
 
+- XIAO Bluetooth, USB, UART and Wi-Fi companions: raise saved contact capacity
+  from 350 to 510, the maximum correctly advertised by the existing device-info
+  field. Contact storage format, identities, settings and partitions are unchanged;
+  no erase is required solely for this increase. Local companion label:
+  `v1.17.1-sq8-510`. Other roles retain their current limits. Phone/runtime
+  acceptance remains separate from build verification.
+  BLE hardware upgrade retained all 350 prior contacts, favourites, identity,
+  channels and migrated settings, then saved a 351st contact. Phone UI/full-sync
+  verification remains pending.
+
 - XIAO room: learn signed companion advertisement names independently of manual
   aliases, persist bounded name snapshots and expose a backwards-compatible USB
   member-name directory. Updated RoomBot can address learned names directly;

@@ -45,6 +45,32 @@ can use `get battery.connected` to detect support and read the value, and use
 can be hidden while off. This setting means **external divider installed**;
 a battery connected only to BAT+/BAT- is not sufficient.
 
+## Companion contact capacity
+
+The four standard XIAO Wio companion builds (Bluetooth, USB, UART and Wi-Fi)
+allow **510 saved contacts**, raised from 350. Repeater, room server, terminal
+chat and other boards keep their existing limits. Local companion builds identify
+as `v1.17.1-sq8-510` (28 Oct 2026); CI uses its usual commit-based version.
+
+510 is the largest maximum the existing device-info field can report: one byte
+stores `MAX_CONTACTS / 2`, so 255 represents 510. Larger capacities need further
+memory and client/protocol investigation; do not simply raise this flag again.
+Contacts still use internal RAM, with about 36 KiB more allocated than at 350.
+PSRAM settings, contact record format and partitions are unchanged.
+
+A compatible application-only upgrade can retain existing contacts, identity and
+settings; increasing the capacity does not require erasing data. Back up first
+and leave **Erase data** unchecked. Full-list phone synchronization, Bluetooth
+heap headroom and reboot retention must be checked on an actual companion; a
+successful build alone does not establish those runtime results. Do not install
+a companion image onto a room server to test this change.
+
+A Bluetooth hardware upgrade on 28 Oct 2026 from upstream v1.16.0 preserved
+all 350 existing contacts, favourites, identity, channels and migrated settings.
+The updated companion advertised over BLE and saved a 351st contact. The
+application write preserved all data partitions; full phone contact sync and
+the phone capacity display remain pending.
+
 ## Wiring (one Li-ion/LiPo cell, 3.7 V nominal, 4.2 V maximum)
 
 ```text
