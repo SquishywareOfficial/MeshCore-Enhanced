@@ -228,8 +228,8 @@ void setup() {
     strcpy(wifi_pwd, the_mesh.getNodePrefs()->wifi_pwd);
   }
   // only start wifi if enabled and ssid is not empty
-  wifi_enabled = the_mesh.getNodePrefs()->wifi_enabled;
-  if (wifi_enabled && wifi_ssid[0]) {
+  wifi_enabled = the_mesh.getNodePrefs()->wifi_enabled && wifi_ssid[0];
+  if (wifi_enabled) {
 #if defined(ESP32)
     board.setInhibitSleep(true);   // prevent sleep when WiFi is active
     WiFi.setAutoReconnect(true);

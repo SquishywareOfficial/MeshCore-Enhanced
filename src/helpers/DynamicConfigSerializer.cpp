@@ -7,9 +7,12 @@
 #define KEY_SEP_STR     ":"
 
 bool DynamicConfigSerializer::setByKeyPrv(const char* key, const char* value) {
+  if (!key || !value || !*key || strlen(key) >= CONFIG_MAX_KEYLEN || strchr(key, KEY_SEP_CHAR) || strchr(key, PROP_SEP_CHAR) || strchr(value, PROP_SEP_CHAR)) return false;
+  for (const char* p = key; *p; ++p) {
+    if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_')) return false;
+  }
   if (_fallback && _fallback->setByKey(key, value)) return true;
 
-  // TODO: guard for bad chars (':' or '|')
   char tmp[MAX_DYNAMIC_CONFG];
   strcpy(tmp, _config);  // make a (modifiable) copy
 
@@ -21,10 +24,11 @@ bool DynamicConfigSerializer::setByKeyPrv(const char* key, const char* value) {
   new_config[0] = 0;
 
   int keylen = strlen(key);
+  bool replacing = false;
   for (int i = 0; i < n; i++) {
     const char* item = parts[i];
-    if (item[keylen] == KEY_SEP_CHAR && memcmp(item, key, keylen) == 0) {
-      // key exists, so omit old value from this pass (will append new value at end)
+    if (strlen(item) > size_t(keylen) && item[keylen] == KEY_SEP_CHAR && memcmp(item, key, keylen) == 0) {
+      replacing = true; // will append new value at end
     } else {
       if (new_config[0]) {
         strcat(new_config, PROP_SEP_STR);
@@ -32,6 +36,7 @@ bool DynamicConfigSerializer::setByKeyPrv(const char* key, const char* value) {
       strcat(new_config, item);
     }
   }
+  if (n == 8 && !replacing) return false;
   // now append new key/value (if it fits)
   if (strlen(new_config) + strlen(key) + strlen(value) + 2 < sizeof(_config)-1) {
     if (new_config[0]) {
@@ -55,6 +60,7 @@ bool DynamicConfigSerializer::setByKey(const char* key, const char* value) {
 }
 
 bool DynamicConfigSerializer::getByKey(const char* key, char* value, size_t max_len) {
+  if (!key || !value || max_len == 0) return false;
   if (_fallback && _fallback->getByKey(key, value, max_len)) return true;
 
   char tmp[MAX_DYNAMIC_CONFG];
@@ -66,9 +72,9 @@ bool DynamicConfigSerializer::getByKey(const char* key, char* value, size_t max_
   int keylen = strlen(key);
   for (int i = 0; i < n; i++) {
     const char* item = parts[i];
-    if (item[keylen] == KEY_SEP_CHAR && memcmp(item, key, keylen) == 0) {
-      strncpy(value, &item[keylen+1], max_len);
-      value[max_len] = 0;
+    if (strlen(item) > size_t(keylen) && item[keylen] == KEY_SEP_CHAR && memcmp(item, key, keylen) == 0) {
+      strncpy(value, &item[keylen+1], max_len - 1);
+      value[max_len - 1] = 0;
       return true;
     }
   }

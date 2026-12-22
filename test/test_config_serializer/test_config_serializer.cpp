@@ -376,6 +376,26 @@ TEST(NodePrefs, EnvironmentSelectionRoundTrip) {
     EXPECT_EQ(44, loaded.environment_gpio);
 }
 
+TEST(DynamicConfigSerializer, BoundsAndPropertyLimit) {
+    DynamicConfigSerializer data;
+    ASSERT_TRUE(data.setByKey("abc", "longvalue"));
+    char bytes[5] = {'x','x','x','x','G'};
+    ASSERT_TRUE(data.getByKey("abc", bytes, 4));
+    EXPECT_STREQ("lon", bytes);
+    EXPECT_EQ('G', bytes[4]);
+    EXPECT_FALSE(data.getByKey("abc", bytes, 0));
+    EXPECT_FALSE(data.setByKey("bad:key", "x"));
+    EXPECT_FALSE(data.setByKey("abc", "x|y"));
+    for (char key = 'b'; key <= 'h'; ++key) {
+        char name[2] = {key, 0};
+        ASSERT_TRUE(data.setByKey(name, "v"));
+    }
+    EXPECT_FALSE(data.setByKey("ninth", "v"));
+    ASSERT_TRUE(data.setByKey("abc", "new"));
+    ASSERT_TRUE(data.getByKey("h", bytes, sizeof(bytes)));
+    EXPECT_STREQ("v", bytes);
+}
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
