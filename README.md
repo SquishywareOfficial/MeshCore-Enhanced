@@ -32,9 +32,13 @@ for the original Seeed XIAO ESP32-S3 + Wio-SX1262 B2B kit:
   backpressure and retry deduplication without rewinding normal catch-up progress.
   Room memory/filesystem/history diagnostics remain available.
 
-- Passive TRACE monitoring for XIAO repeaters on the S3 Wio and nRF52.
-  Admins can capture bounded RAM history and retrieve per-hop evidence by trace tag.
-  See the [repeater diagnostics guide](docs/repeater_trace.md).
+- XIAO S3 Wio and nRF52 repeater diagnostics in the v1.19.0 development
+  builds. Administrators can capture passive TRACE forwarding evidence,
+  originate traces with separate outbound and return routes, and schedule
+  finite batches with airtime budgets, pacing, deadlines and battery checks.
+  See the [repeater diagnostics guide](docs/repeater_trace.md). Hardware
+  validation is pending. The separate nRF52 development UF2 build is available
+  from workflow artifacts once the build runs; the USB flasher remains for ESP32-S3.
 
 See the [persistent room history guide](docs/room_history.md) and
 [wiring, commands and build guide](variants/xiao_s3_wio/README.md) for

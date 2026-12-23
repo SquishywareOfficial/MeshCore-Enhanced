@@ -61,6 +61,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  nrf-development-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-build-environment
+      - name: Build nRF52 repeater
+        env:
+          FIRMWARE_VERSION: v1.19.0-sq
+          DISABLE_DEBUG: '1'
+        run: bash build.sh build-firmware Xiao_nrf52_repeater
+      - name: Verify application-only UF2
+        run: python tools/package_nrf.py --source .pio/build/Xiao_nrf52_repeater/firmware.uf2 --output dist/nrf-development --sha "$GITHUB_SHA" --version "v1.19.0-sq-$(git rev-parse --short HEAD)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nrf52-repeater-development
+          path: dist/nrf-development/
+          if-no-files-found: error
+          retention-days: 30
+
   publish:
     needs: [test, build]
     if: github.repository == 'SquishywareOfficial/MeshCore-Enhanced' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

@@ -4,6 +4,20 @@ Use one `## <tag>` section per stable Enhanced Release. Version tags use the
 format `v<major>.<minor>.<patch>-sq<number>`, for example `v1.17.1-sq3`.
 Commit the notes to `main` and wait for the XIAO workflow to pass before tagging.
 
+## v1.19.0-sq9
+
+- Integrate official MeshCore v1.19.0 and retain Enhanced room, battery,
+  sensor, GPIO, Wi-Fi time and companion contact features.
+- XIAO S3 Wio and nRF52 repeater diagnostics include passive TRACE capture,
+  remote single TRACE jobs with explicitly directed outbound and homeward
+  routes, and scheduled batches of up to 32 probes. Batch limits include
+  estimated airtime, deadline, gap and measured battery cutoff.
+  RouteLab can collect and import the separately identified repeater results.
+- Native and board compile verification passed for the new diagnostics.
+  Physical repeater acceptance and nRF52 upgrade validation remain pending.
+  The nRF52 development workflow artifact includes an application-only UF2;
+  the six ESP32-S3 release bundles and USB flasher remain separate.
+
 ## v1.17.1-sq8
 
 - XIAO Bluetooth, USB, UART and Wi-Fi companions: raise saved contact capacity
