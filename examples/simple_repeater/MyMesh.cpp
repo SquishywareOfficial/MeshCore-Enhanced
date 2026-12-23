@@ -1396,18 +1396,27 @@ bool MyMesh::startTraceJob() {
 }
 
 void MyMesh::serviceTraceJob() {
-  trace_job_.tick(millis());
-  if (!trace_job_.stopPending()) return;
+  uint32_t now = millis();
+  trace_job_.tick(now);
   // Remove only our exact queued, unsent packet. An active radio transmission
   // cannot be recalled and its completion hook will release the pending state.
-  for (int i = 0; i < _mgr->getOutboundTotal(); ++i) {
-    auto* packet = _mgr->getOutboundByIdx(i);
-    if (packet && packet->path_len == 0 && trace_job_.matches(*packet)) {
-      releasePacket(_mgr->removeOutboundByIdx(i));
-      trace_job_.removed();
-      break;
+  if (trace_job_.stopPending()) {
+    for (int i = 0; i < _mgr->getOutboundTotal(); ++i) {
+      auto* packet = _mgr->getOutboundByIdx(i);
+      if (packet && packet->path_len == 0 && trace_job_.matches(*packet)) {
+        releasePacket(_mgr->removeOutboundByIdx(i));
+        trace_job_.removed();
+        break;
+      }
     }
   }
+  if (!trace_job_.batchDue(now)) return;
+  // Normal mesh traffic gets first use of the radio and packet pool.
+  if (_mgr->getOutboundTotal() || _mgr->getFreeCount() < 4 ||
+      !_radio->isInRecvMode() || _radio->isReceiving()) return;
+  uint32_t airtime = _radio->getEstAirtimeFor(11 + 3*trace_job_.hops());
+  if (!trace_job_.admit(airtime, board.getBattMilliVolts())) return;
+  if (!startTraceJob()) trace_job_.refused();
 }
 
 void MyMesh::onTraceRecv(mesh::Packet* packet, uint32_t, uint32_t, uint8_t,
@@ -1422,15 +1431,18 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     if (strcmp(command, "trace.capabilities") == 0) {
       trace_monitor_.command(command, reply, millis());
       size_t used = strlen(reply);
-      snprintf(reply + used, 160 - used, " single=2 width=2 maxhops=%u", trace_job::MaxHops);
+      snprintf(reply + used, 160 - used, " single=2 width=2 maxhops=%u batch=3 maxtrials=%u",
+          trace_job::MaxHops, trace_job::MaxTrials);
       return;
     }
     trace_job::Action action;
     if (trace_job_.command(command, reply, millis(), self_id.pub_key, action)) {
       if (action == trace_job::Action::Start) {
-        if (!startTraceJob()) trace_job_.refused();
+        if (trace_job_.batchConfigured()) trace_job_.beginBatch(millis());
+        else if (!startTraceJob()) trace_job_.refused();
         trace_job_.status(reply);
       } else if (action == trace_job::Action::Cancel) {
+        trace_job_.stopBatch("cancelled");
         trace_job_.cancel();
         serviceTraceJob();
         trace_job_.status(reply);

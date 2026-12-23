@@ -110,3 +110,62 @@ Use status if result=0. Tag, auth, flags, exact path bytes, complete hop count
 and prior local transmission are required for acceptance. TRACE traffic can
 still be spoofed by a radio observer. Results and request IDs are RAM-only.
 Fetch the complete result before replacing it. Sample times use a monotonic clock.
+
+## Finite repeater-originated batches (TRACE3)
+
+Capabilities include `batch=3 maxtrials=32`. Prepare and upload a single
+immutable route with TRACE2, then configure a batch before starting it:
+
+```
+trace.prepare 12345678 00000002 1 1 30000
+trace.route 12345678 00000002 0 222233334444
+trace.batch 12345678 00000002 12 60000 900000 12000 48000 3500
+trace.start 12345678 00000002
+trace.batch.status 12345678 00000002
+trace.batch.result 12345678 00000002 0 0
+trace.cancel 12345678 00000002
+```
+
+Batch parameters are count (1–32), minimum gap in milliseconds from the
+previous local TX completion (5000–21600000), relative deadline in milliseconds
+from start (at least trial timeout, at most six hours), turnaround airtime
+budget in ms, cumulative source/relay airtime budget in ms, minimum measured
+battery voltage in mV (3000–4200). Controller should choose the gap according
+to channel load and local operating requirements. The scheduler conservatively
+charges the estimated maximum packet airtime at the configured LoRa parameters
+once for the turnaround and once for each on-wire transmission. This includes
+attempts that fail or time out. Management and normal repeater traffic are
+governed by the ordinary dispatcher; the controller must budget those
+separately. A scheduler does not launch control probes or retries implicitly.
+
+An unavailable battery reading (zero) permits the batch. A measured reading
+below the configured cutoff stops it. Busy receive state, pending outbound
+traffic or fewer than four free packets defers admission. If there is no
+remaining time for a full attempt, the batch stops. The ordinary dispatcher
+controls transmission and continues processing normal traffic. No additional
+job can be started until the current job is finished or cancelled.
+
+`trace.batch.status` with optional boot and request ID returns:
+
+```
+TRACE3 BOOT ID running|stopped COMPLETED/REQUESTED NEXT_MS ELAPSED_MS TARGET_MS/BUDGET TOTAL_MS/BUDGET REASON
+```
+
+NEXT_MS is the remaining minimum gap, zero when due or waiting on another
+condition. REASON is none, complete, deadline, battery, budget, cancelled,
+refused or tx_failed. A stopped batch will never restart from a duplicate
+request. The 32 trial slots are retained until a new request replaces them.
+No results are silently evicted within a batch. Each result is zero-indexed,
+with the same SNR paging as TRACE2:
+
+```
+TRACE3 result BOOT ID INDEX STATE TAG AUTH OFFSET NEXT SENT QUEUE_MS RETURN_MS HEX_SNRS
+```
+
+For trials with no received result, NEXT=0 and HEX_SNRS is a dash. SENT
+indicates confirmed local TX completion. A later matching return can update
+the original trial's samples and timing without rewriting its terminal state.
+If polling after the deadline, query all completed results before permitting
+another administrator to prepare a new job. Results and schedules disappear
+on reboot. The controller must treat interrupted or overwritten runs as
+incomplete and must never automatically restart an old job.
