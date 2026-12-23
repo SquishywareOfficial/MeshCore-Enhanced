@@ -79,11 +79,17 @@ struct NeighbourInfo {
 
 #ifdef TRACE_MONITOR_CAPACITY
 #include <helpers/TraceMonitor.h>
+#include <helpers/TraceJob.h>
 #endif
 
 class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
 #ifdef TRACE_MONITOR_CAPACITY
   trace_monitor::Monitor<TRACE_MONITOR_CAPACITY> trace_monitor_;
+  trace_job::Job trace_job_;
+  void serviceTraceJob();
+  bool startTraceJob();
+  void onTraceRecv(mesh::Packet* packet, uint32_t tag, uint32_t auth_code, uint8_t flags,
+      const uint8_t* path_snrs, const uint8_t* hashes, uint8_t path_len) override;
 #endif
   FILESYSTEM* _fs;
   uint32_t last_millis;

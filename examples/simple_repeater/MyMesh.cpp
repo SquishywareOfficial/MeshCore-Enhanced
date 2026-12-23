@@ -633,6 +633,7 @@ void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
 
 void MyMesh::logTx(mesh::Packet *pkt, int len) {
 #ifdef TRACE_MONITOR_CAPACITY
+  trace_job_.tx(*pkt, true, millis());
   trace_monitor::Trace trace;
   if (trace_monitor_.active() && trace_monitor::decode(*pkt, trace))
     trace_monitor_.add(trace, millis(), 0, 0, trace_monitor::TxComplete);
@@ -663,6 +664,7 @@ void MyMesh::logTx(mesh::Packet *pkt, int len) {
 
 void MyMesh::logTxFail(mesh::Packet *pkt, int len) {
 #ifdef TRACE_MONITOR_CAPACITY
+  trace_job_.tx(*pkt, false, millis());
   trace_monitor::Trace trace;
   if (trace_monitor_.active() && trace_monitor::decode(*pkt, trace))
     trace_monitor_.add(trace, millis(), 0, 0, trace_monitor::TxFailed);
@@ -1111,6 +1113,7 @@ void MyMesh::begin(FILESYSTEM *fs) {
   uint32_t boot_id;
   getRNG()->random(reinterpret_cast<uint8_t*>(&boot_id), sizeof(boot_id));
   trace_monitor_.begin(boot_id);
+  trace_job_.begin(boot_id);
 #endif
   mesh::Mesh::begin();
   _fs = fs;
@@ -1364,9 +1367,78 @@ void MyMesh::clearStats() {
   ((SimpleMeshTables *)getTables())->resetStats();
 }
 
+#ifdef TRACE_MONITOR_CAPACITY
+bool MyMesh::startTraceJob() {
+  // Keep space for incoming traffic and the command reply in the shared pool.
+  if (_mgr->getFreeCount() < 4) return false;
+#if MAX_NEIGHBOURS
+  // Reject a known collision. Only one-hop repeater knowledge is available here;
+  // the controller must also validate hashes against its wider contact list.
+  for (unsigned hop = 0; hop < trace_job_.hops(); ++hop) {
+    unsigned matches = 0;
+    for (const auto& neighbour : neighbours) {
+      if (neighbour.heard_timestamp &&
+          neighbour.id.isHashMatch(trace_job_.route() + 2*hop, 2)) ++matches;
+    }
+    if (matches > 1) return false;
+  }
+#endif
+  uint32_t random[2];
+  getRNG()->random(reinterpret_cast<uint8_t*>(random), sizeof(random));
+  auto* packet = createTrace(random[0], random[1], trace_job::Flags);
+  if (!packet) return false;
+  trace_job_.queued(millis(), random[0], random[1]);
+  // Give the normal administrator reply priority before the diagnostic packet.
+  sendDirect(packet, trace_job_.route(), 2*trace_job_.hops(), 1500);
+  for (int i = 0; i < _mgr->getOutboundTotal(); ++i)
+    if (_mgr->getOutboundByIdx(i) == packet) return true;
+  return false; // the manager returned the rejected packet to its pool
+}
+
+void MyMesh::serviceTraceJob() {
+  trace_job_.tick(millis());
+  if (!trace_job_.stopPending()) return;
+  // Remove only our exact queued, unsent packet. An active radio transmission
+  // cannot be recalled and its completion hook will release the pending state.
+  for (int i = 0; i < _mgr->getOutboundTotal(); ++i) {
+    auto* packet = _mgr->getOutboundByIdx(i);
+    if (packet && packet->path_len == 0 && trace_job_.matches(*packet)) {
+      releasePacket(_mgr->removeOutboundByIdx(i));
+      trace_job_.removed();
+      break;
+    }
+  }
+}
+
+void MyMesh::onTraceRecv(mesh::Packet* packet, uint32_t, uint32_t, uint8_t,
+                         const uint8_t*, const uint8_t*, uint8_t) {
+  trace_job_.receive(*packet, millis());
+}
+#endif
+
 void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply) {
 #ifdef TRACE_MONITOR_CAPACITY
-  if (!region_load_active && trace_monitor_.command(command, reply, millis())) return;
+  if (!region_load_active) {
+    if (strcmp(command, "trace.capabilities") == 0) {
+      trace_monitor_.command(command, reply, millis());
+      size_t used = strlen(reply);
+      snprintf(reply + used, 160 - used, " single=2 width=2 maxhops=%u", trace_job::MaxHops);
+      return;
+    }
+    trace_job::Action action;
+    if (trace_job_.command(command, reply, millis(), self_id.pub_key, action)) {
+      if (action == trace_job::Action::Start) {
+        if (!startTraceJob()) trace_job_.refused();
+        trace_job_.status(reply);
+      } else if (action == trace_job::Action::Cancel) {
+        trace_job_.cancel();
+        serviceTraceJob();
+        trace_job_.status(reply);
+      }
+      return;
+    }
+    if (trace_monitor_.command(command, reply, millis())) return;
+  }
 #endif
   if (region_load_active) {
     if (StrHelper::isBlank(command)) {  // empty/blank line, signal to terminate 'load' operation
@@ -1466,6 +1538,9 @@ void MyMesh::loop() {
   bridge.loop();
 #endif
 
+#ifdef TRACE_MONITOR_CAPACITY
+  serviceTraceJob();
+#endif
   mesh::Mesh::loop();
 
   if (next_flood_advert && millisHasNowPassed(next_flood_advert)) {
